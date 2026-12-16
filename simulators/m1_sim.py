@@ -13,6 +13,9 @@ TOKEN = os.getenv("M1_INTERNAL_TOKEN", "dev-m1-token")
 
 class M1Handler(BaseHTTPRequestHandler):
 
+    def do_GET(self):
+        self.respond(200 if self.path == "/health" else 404, {"status":"ok"})
+
     def do_POST(self):
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -23,7 +26,7 @@ class M1Handler(BaseHTTPRequestHandler):
         if self.path != "/v1/appointments/requests":
             return self.respond(404, {"error": "NOT_FOUND"})
 
-        if self.headers.get("Authorization") != f"Bearer {TOKEN}":
+        if not TOKEN or self.headers.get("X-Internal-Token") != TOKEN:
             return self.respond(401, {"error": "UNAUTHORIZED"})
 
         try:
@@ -83,6 +86,17 @@ class M1Handler(BaseHTTPRequestHandler):
             },
         }
 
+        if outcome == "needs_information":
+            response["data"]["missing_fields"] = ["contact"]
+        elif outcome == "confirmed":
+            response["data"]["appointment"] = {
+                "id":"apt-demo", "start":"2030-01-10T10:00:00+01:00",
+                "end":"2030-01-10T10:30:00+01:00", "doctor":"Dr Demo",
+                "specialty":"Cardiologie", "patient_name":"Patient fictif",
+                "order_number":1, "status":"confirmed",
+            }
+        else:
+            response["data"]["suggested_slots"] = []
         return self.respond(200, response, request_id)
 
     def respond(self, status, data, request_id=""):

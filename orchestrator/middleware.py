@@ -28,7 +28,7 @@ class RequestContextMiddleware:
                 pass
 
         if not request_id:
-            request_id = str(uuid.uuid4())
+            request_id = "req-" + uuid.uuid4().hex[:8]
 
         request.request_id = request_id
         request.META["HTTP_X_REQUEST_ID"] = request_id

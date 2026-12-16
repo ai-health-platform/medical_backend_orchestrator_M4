@@ -1,4 +1,5 @@
-﻿
+from simulators import m1_sim, m2_sim
+
 import json
 import threading
 import unittest
@@ -62,7 +63,7 @@ class SimulatorContractTests(unittest.TestCase):
 
         headers = {
             "Content-Type": "application/json",
-            "Authorization": f"Bearer {token}",
+            "X-Internal-Token": token,
             "X-Request-ID": request_id,
             "Connection": "close",
         }
@@ -110,7 +111,7 @@ class SimulatorContractTests(unittest.TestCase):
                 "message": message,
                 "parameters": {},
             },
-            "dev-m1-token",
+            m1_sim.TOKEN,
             scenario=scenario,
         )
 
@@ -133,7 +134,7 @@ class SimulatorContractTests(unittest.TestCase):
         return self.send_request(
             self.m2_url + path,
             payload,
-            "dev-m2-token",
+            m2_sim.TOKEN,
             scenario=scenario,
         )
 
@@ -146,6 +147,7 @@ class SimulatorContractTests(unittest.TestCase):
         self.assertEqual(data["status"], "success")
         self.assertEqual(data["request_id"], "contract-test-001")
         self.assertEqual(data["data"]["outcome"], "needs_information")
+        self.assertIn("contact",data["data"]["missing_fields"])
         self.assertIn("message", data["data"])
         self.assertEqual(
             headers.get("X-Request-ID"),
@@ -157,6 +159,7 @@ class SimulatorContractTests(unittest.TestCase):
 
         self.assertEqual(status, 200)
         self.assertEqual(data["data"]["outcome"], "confirmed")
+        self.assertIn("id",data["data"]["appointment"])
 
     def test_m1_unavailable_slot_outcome(self):
         status, _, data = self.send_m1(message="Slot unavailable")
@@ -196,6 +199,8 @@ class SimulatorContractTests(unittest.TestCase):
         self.assertEqual(result["state"], "in_progress")
         self.assertEqual(result["diagnosis_state"], STATE_1)
         self.assertIn("next_question", result)
+        self.assertIn("options", result["next_question"])
+        self.assertIn("answer_type", result["next_question"])
         self.assertEqual(result["disclaimer_required"], True)
 
     def test_m2_diagnosis_second_step(self):
@@ -209,7 +214,7 @@ class SimulatorContractTests(unittest.TestCase):
                     "value": "Depuis deux jours",
                 },
             },
-            "dev-m2-token",
+            m2_sim.TOKEN,
         )
 
         self.assertEqual(status, 200)
@@ -217,6 +222,8 @@ class SimulatorContractTests(unittest.TestCase):
         self.assertEqual(result["state"], "in_progress")
         self.assertEqual(result["diagnosis_state"], STATE_2)
         self.assertIn("next_question", result)
+        self.assertIn("options", result["next_question"])
+        self.assertIn("answer_type", result["next_question"])
 
     def test_m2_diagnosis_final_step(self):
         status, _, data = self.send_request(
@@ -229,7 +236,7 @@ class SimulatorContractTests(unittest.TestCase):
                     "value": "Continues",
                 },
             },
-            "dev-m2-token",
+            m2_sim.TOKEN,
         )
 
         self.assertEqual(status, 200)
@@ -251,7 +258,7 @@ class SimulatorContractTests(unittest.TestCase):
                     "value": "Patient answer",
                 },
             },
-            "dev-m2-token",
+            m2_sim.TOKEN,
         )
 
         self.assertEqual(status, 200)
@@ -265,7 +272,7 @@ class SimulatorContractTests(unittest.TestCase):
                 "request_id": "contract-test-001",
                 "symptom": "Test symptom",
             },
-            "dev-m2-token",
+            m2_sim.TOKEN,
             scenario="emergency",
         )
 
@@ -282,7 +289,7 @@ class SimulatorContractTests(unittest.TestCase):
                 "request_id": "contract-test-001",
                 "symptom": "I have chest pain",
             },
-            "dev-m2-token",
+            m2_sim.TOKEN,
         )
 
         self.assertEqual(status, 200)

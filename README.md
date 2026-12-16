@@ -27,7 +27,7 @@ M4 est appelé par M3 au moyen d'un jeton interne `X-Internal-Token`.
 
 Les intentions non configurées ne sont pas routées et produisent l'erreur `422 INTENT_NOT_ROUTABLE`.
 
-Le routage est centralisé dans `orchestrator/routing.py`. Des intentions supplémentaires peuvent être configurées au moyen de `ROUTING_TABLE_JSON`, selon les règles de routage dynamique implémentées.
+Le routage est centralisé dans `orchestrator/routing.py`. Les seules intentions routables sont appointment, general_question et symptom_question. unknown reçoit HTTP 422. ROUTING_TABLE_JSON doit rester vide ou égal à {}.
 
 ## 3. Responsabilités de M4
 

@@ -1,5 +1,5 @@
 ﻿
-"""Versioned routing table with configurable additional intents."""
+"""Versioned routing table with a closed set of intents."""
 
 import json
 import re
@@ -40,92 +40,10 @@ DEFAULT_ROUTES = {
     },
 }
 
-ALLOWED_NEW_INTENT_ENDPOINT = "/v1/questions/general"
-
-
 def load_configured_routes():
-    """Load additional intents without replacing default routes."""
-    raw_config = settings.ROUTING_TABLE_JSON
-
-    try:
-        additional_routes = json.loads(raw_config)
-    except (TypeError, json.JSONDecodeError) as exc:
-        raise ValueError(
-            "ROUTING_TABLE_JSON must contain valid JSON."
-        ) from exc
-
-    if not isinstance(additional_routes, dict):
-        raise ValueError("ROUTING_TABLE_JSON must be a JSON object.")
-
-    routes = {
-        intent: route.copy()
-        for intent, route in DEFAULT_ROUTES.items()
-    }
-
-    for intent, config in additional_routes.items():
-        if intent in DEFAULT_ROUTES:
-            raise ValueError(
-                f"Cannot override the default intent '{intent}'."
-            )
-
-        if not isinstance(intent, str) or not re.fullmatch(
-            r"[a-z][a-z0-9_]{1,63}", intent
-        ):
-            raise ValueError(
-                f"Invalid additional intent name: {intent!r}."
-            )
-
-        if not isinstance(config, dict):
-            raise ValueError(
-                f"Invalid configuration for intent '{intent}'."
-            )
-
-        required_fields = {
-            "service",
-            "path",
-            "timeout_setting",
-            "idempotent",
-        }
-
-        if set(config) != required_fields:
-            raise ValueError(
-                f"Intent '{intent}' must contain exactly: "
-                "service, path, timeout_setting, idempotent."
-            )
-
-        if config["service"] != "M2":
-            raise ValueError(
-                f"Additional intent '{intent}' must use service M2."
-            )
-
-        if config["path"] != ALLOWED_NEW_INTENT_ENDPOINT:
-            raise ValueError(
-                f"Additional intent '{intent}' must use "
-                f"{ALLOWED_NEW_INTENT_ENDPOINT}."
-            )
-
-        if config["timeout_setting"] != "M2_GENERAL_TIMEOUT_S":
-            raise ValueError(
-                f"Additional intent '{intent}' must use "
-                "M2_GENERAL_TIMEOUT_S."
-            )
-
-        if config["idempotent"] is not True:
-            raise ValueError(
-                f"Additional intent '{intent}' must be idempotent."
-            )
-
-        routes[intent] = {
-            "intent": intent,
-            "service": "M2",
-            "path": ALLOWED_NEW_INTENT_ENDPOINT,
-            "endpoint": ALLOWED_NEW_INTENT_ENDPOINT,
-            "timeout_setting": "M2_GENERAL_TIMEOUT_S",
-            "timeout_s": settings.M2_GENERAL_TIMEOUT_S,
-            "idempotent": True,
-        }
-
-    return routes
+    if json.loads(settings.ROUTING_TABLE_JSON or "{}") != {}:
+        raise ValueError("Additional routes are disabled.")
+    return DEFAULT_ROUTES.copy()
 
 
 ROUTES = load_configured_routes()

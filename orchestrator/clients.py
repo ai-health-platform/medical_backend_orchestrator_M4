@@ -1,5 +1,6 @@
 """Clients HTTP pour M1 et M2."""
 
+import time
 import requests
 from django.conf import settings
 
@@ -28,19 +29,23 @@ def call_service(
     headers = {
         "Content-Type": "application/json",
         "X-Request-ID": request_id,
-        "Authorization": f"Bearer {token}",
+        "X-Internal-Token": token,
     }
 
     # Retry uniquement si la route est idempotente.
     attempts = 2 if idempotent else 1
 
+    deadline = time.monotonic() + 28
     for attempt in range(attempts):
+        if attempt:
+            timeout = min(timeout, max(0.1, deadline - time.monotonic()))
         try:
             response = requests.post(
                 url,
                 json=payload,
                 headers=headers,
                 timeout=timeout,
+                allow_redirects=False,
             )
 
         except requests.Timeout:
@@ -76,8 +81,17 @@ def call_service(
         if response.status_code == 409:
             raise make_api_error("BUSINESS_ERROR", request_id=request_id)
 
-        if response.status_code >= 400:
-            raise make_api_error("INVALID_REQUEST", request_id=request_id)
+        if response.status_code == 400:
+            details = {}
+            if service == "M2" and endpoint == "/v1/diagnosis/steps":
+                try:
+                    if response.json()["error"]["details"]["reason"] == "INVALID_STATE":
+                        details["reason"] = "INVALID_STATE"
+                except (KeyError, TypeError, ValueError):
+                    pass
+            raise make_api_error("INVALID_REQUEST", request_id=request_id, details=details)
+        if response.status_code != 200:
+            raise make_api_error("INVALID_SERVICE_RESPONSE", request_id=request_id)
 
         try:
             data = response.json()

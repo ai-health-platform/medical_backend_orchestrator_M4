@@ -4,6 +4,7 @@
 import requests
 from unittest.mock import Mock, patch
 
+from django.conf import settings
 from django.test import SimpleTestCase
 
 from orchestrator.clients import call_service
@@ -271,8 +272,8 @@ class ResilienceTests(SimpleTestCase):
             "resilience-013",
         )
         self.assertEqual(
-            kwargs["headers"]["Authorization"],
-            "Bearer dev-m2-token",
+            kwargs["headers"]["X-Internal-Token"],
+            settings.M2_INTERNAL_TOKEN,
         )
 
     @patch("orchestrator.clients.requests.post")

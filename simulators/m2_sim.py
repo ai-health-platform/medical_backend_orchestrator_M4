@@ -17,13 +17,16 @@ STATE_2 = "SIMULATED-STATE-002"
 
 class M2Handler(BaseHTTPRequestHandler):
 
+    def do_GET(self):
+        self.respond(200 if self.path == "/health" else 404, {"status":"ok"})
+
     def do_POST(self):
         path = urlparse(self.path).path
 
         if path not in ("/v1/questions/general", "/v1/diagnosis/steps"):
             return self.respond(404, {"error": "NOT_FOUND"})
 
-        if self.headers.get("Authorization") != f"Bearer {TOKEN}":
+        if not TOKEN or self.headers.get("X-Internal-Token") != TOKEN:
             return self.respond(401, {"error": "UNAUTHORIZED"})
 
         try:
@@ -109,8 +112,10 @@ class M2Handler(BaseHTTPRequestHandler):
                 "state": "in_progress",
                 "diagnosis_state": STATE_1,
                 "next_question": {
+                    "answer_type":"boolean",
+                    "options":["oui","non","ne_sait_pas"],
                     "question_id": "Q1",
-                    "text": "Depuis quand ressentez-vous ces symptômes ?",
+                    "text": "Les symptômes ont-ils commencé aujourd’hui ?",
                 },
                 "hypotheses": [],
                 "probabilities_calibrated": False,
@@ -123,8 +128,10 @@ class M2Handler(BaseHTTPRequestHandler):
                 "state": "in_progress",
                 "diagnosis_state": STATE_2,
                 "next_question": {
+                    "answer_type":"boolean",
+                    "options":["oui","non","ne_sait_pas"],
                     "question_id": "Q2",
-                    "text": "Les symptômes sont-ils continus ou intermittents ?",
+                    "text": "Les symptômes sont-ils continus ?",
                 },
                 "hypotheses": [],
                 "probabilities_calibrated": False,
@@ -138,7 +145,7 @@ class M2Handler(BaseHTTPRequestHandler):
                 "hypotheses": [],
                 "probabilities_calibrated": False,
                 "questions_asked": 2,
-                "stop_reason": "SIMULATION_COMPLETED",
+                "stop_reason": "max_questions",
                 "disclaimer_required": True,
             }
 

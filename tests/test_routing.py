@@ -70,7 +70,7 @@ class RoutingTests(SimpleTestCase):
         with self.assertRaises(ValueError):
             validate_routing_config(routes)
 
-    def test_additional_intent_preserves_default_routes(self):
+    def test_additional_intent_rejected(self):
         config = {
             "medical_faq": {
                 "service": "M2",
@@ -84,17 +84,8 @@ class RoutingTests(SimpleTestCase):
             ROUTING_TABLE_JSON=json.dumps(config),
             M2_GENERAL_TIMEOUT_S=5,
         ):
-            routes = load_configured_routes()
-
-        self.assertTrue(set(DEFAULT_ROUTES).issubset(routes))
-        self.assertIn("medical_faq", routes)
-
-        self.assertEqual(
-            routes["medical_faq"]["endpoint"],
-            "/v1/questions/general",
-        )
-        self.assertEqual(routes["medical_faq"]["service"], "M2")
-        self.assertTrue(routes["medical_faq"]["idempotent"])
+            with self.assertRaises(ValueError):
+                load_configured_routes()
 
     def test_empty_configuration_keeps_default_routes(self):
         with override_settings(ROUTING_TABLE_JSON="{}"):
@@ -288,7 +279,7 @@ class RoutingDispatchTests(SimpleTestCase):
 
     @patch("orchestrator.views.call_service")
     def test_unconfigured_intent_returns_422(self, mock_call):
-        response = self.send_request("image_generation")
+        response = self.send_request("unsupported")
 
         self.assertEqual(response.status_code, 422)
         mock_call.assert_not_called()

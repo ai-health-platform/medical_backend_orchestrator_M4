@@ -104,7 +104,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [request_id, intent, message]
+              required: [intent, message]
               properties:
                 request_id:
                   type: string
@@ -112,10 +112,7 @@ paths:
                 intent:
                   type: string
                   minLength: 1
-                  description: >
-                    Supported default intents are appointment, image_generation,
-                    symptom_question, general_question and unknown.
-                    Additional configured intents may also be accepted.
+                  enum: [appointment, symptom_question, general_question, unknown]
                 message:
                   type: string
                   minLength: 1
@@ -253,6 +250,7 @@ components:
           properties:
             code:
               type: string
+              enum: [INVALID_REQUEST, UNAUTHORIZED, INTENT_NOT_ROUTABLE, BUSINESS_ERROR, INTERNAL_ERROR, INVALID_SERVICE_RESPONSE, SERVICE_UNAVAILABLE, SERVICE_TIMEOUT]
             message:
               type: string
             retryable:

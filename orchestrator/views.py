@@ -36,7 +36,7 @@ def get_request_id(request, payload=None):
     if payload and payload.get("request_id"):
         return payload["request_id"]
 
-    return "unknown"
+    return request.request_id
 
 
 def api_error_response(error, request_id):
@@ -48,7 +48,7 @@ def api_error_response(error, request_id):
             "code": error.code,
             "message": error.message,
             "retryable": error.retryable,
-            "details": error.details,
+            "details": error.details or {},
         },
     }
 
@@ -124,7 +124,7 @@ class OrchestrateView(APIView):
         start_time = time.monotonic()
 
         serializer = OrchestrationRequestSerializer(
-            data=request.data
+            data={**request_payload, "request_id": request_id} if request_payload is not None else request.data
         )
 
         if not serializer.is_valid():

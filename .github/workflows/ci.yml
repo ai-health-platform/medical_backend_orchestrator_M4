@@ -48,4 +48,4 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build Docker image
-        run: docker build -t medical-backend-orchestrator-m4:ci .
+        run: docker build --build-arg PYTHON_BASE=mirror.gcr.io/library/python:3.12-slim -t medical-backend-orchestrator-m4:ci .

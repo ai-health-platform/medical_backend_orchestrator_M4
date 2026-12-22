@@ -87,6 +87,102 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /v1/availability:
+    get:
+      summary: List free appointment slots from M1 (read only)
+      description: >
+        Proxies GET /v1/appointments/availability of M1 so that M3 only
+        offers slots that are really free. Only date, start, end, doctor
+        and specialty are returned.
+      security:
+        - InternalToken: []
+      parameters:
+        - in: header
+          name: X-Request-ID
+          required: false
+          schema:
+            type: string
+        - in: query
+          name: date_from
+          required: true
+          schema: {type: string, format: date}
+        - in: query
+          name: date_to
+          required: true
+          description: Same day as date_from or later, at most 30 days after it.
+          schema: {type: string, format: date}
+        - in: query
+          name: specialty
+          required: false
+          schema: {type: string, maxLength: 150}
+        - in: query
+          name: doctor
+          required: false
+          schema: {type: string, maxLength: 150}
+        - in: query
+          name: limit
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+      responses:
+        '200':
+          description: Free slots sorted by start time then doctor
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, request_id, data]
+                properties:
+                  status:
+                    type: string
+                    enum: [success]
+                  request_id:
+                    type: string
+                  data:
+                    type: object
+                    required: [slots]
+                    properties:
+                      slots:
+                        type: array
+                        items:
+                          type: object
+                          required: [date, start, end, doctor, specialty]
+                          properties:
+                            date: {type: string, format: date}
+                            start: {type: string, format: date-time}
+                            end: {type: string, format: date-time}
+                            doctor: {type: string}
+                            specialty: {type: string}
+        '400':
+          description: Invalid search
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: Invalid response from M1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: M1 unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: M1 timeout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /v1/orchestrate:
     post:
       summary: Route an already classified request to M1 or M2

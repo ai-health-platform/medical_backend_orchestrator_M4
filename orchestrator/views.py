@@ -5,13 +5,14 @@ import json
 import logging
 import socket
 import time
+from datetime import date
 from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.http import JsonResponse
 from rest_framework.views import APIView
 
-from orchestrator.clients import call_service
+from orchestrator.clients import AVAILABILITY_ENDPOINT, call_service, fetch_availability
 from orchestrator.errors import ApiError, make_api_error
 from orchestrator.normalizer import normalize_response
 from orchestrator.permissions import InternalTokenPermission
@@ -244,6 +245,69 @@ class OrchestrateView(APIView):
         response = JsonResponse(result, status=200)
         response["X-Request-ID"] = request_id
 
+        return response
+
+
+MAX_AVAILABILITY_DAYS = 31
+
+
+def availability_params(query):
+    """Valide la recherche de créneaux ; lève ValueError si elle est invalide."""
+    allowed = {"date_from", "date_to", "specialty", "doctor", "limit"}
+    if set(query.keys()) - allowed:
+        raise ValueError
+    date_from = date.fromisoformat(query["date_from"])
+    date_to = date.fromisoformat(query["date_to"])
+    if not 0 <= (date_to - date_from).days < MAX_AVAILABILITY_DAYS:
+        raise ValueError
+    params = {
+        "date_from": date_from.isoformat(),
+        "date_to": date_to.isoformat(),
+        "limit": int(query.get("limit", "50")),
+    }
+    if not 1 <= params["limit"] <= 100:
+        raise ValueError
+    for key in ("specialty", "doctor"):
+        value = query.get(key, "").strip()
+        if len(value) > 150:
+            raise ValueError
+        if value:
+            params[key] = value
+    return params
+
+
+class AvailabilityView(APIView):
+    """Créneaux libres de M1, pour proposer dans M3 uniquement des horaires disponibles."""
+
+    authentication_classes = []
+    permission_classes = [InternalTokenPermission]
+
+    def get(self, request):
+        request_id = get_request_id(request)
+        try:
+            params = availability_params(request.GET)
+        except (KeyError, ValueError, TypeError):
+            return api_error_response(
+                make_api_error("INVALID_REQUEST", request_id=request_id),
+                request_id,
+            )
+
+        start = time.monotonic()
+        try:
+            slots = fetch_availability(params, request_id, settings.M1_TIMEOUT_S)
+        except ApiError as error:
+            log_orchestration(request_id, "availability", "M1", AVAILABILITY_ENDPOINT,
+                              round((time.monotonic() - start) * 1000), error.status_code)
+            return api_error_response(error, request_id)
+
+        log_orchestration(request_id, "availability", "M1", AVAILABILITY_ENDPOINT,
+                          round((time.monotonic() - start) * 1000), 200)
+        response = JsonResponse({
+            "status": "success",
+            "request_id": request_id,
+            "data": {"slots": slots},
+        })
+        response["X-Request-ID"] = request_id
         return response
 
 
